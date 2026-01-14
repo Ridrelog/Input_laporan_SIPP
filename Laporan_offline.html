@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Buat Laporan</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<script src="https://cdn.jsdelivr.net/npm/exceljs/dist/exceljs.min.js"></script>
+
+<style>
+  :root { --teal:#168aa0; --muted:#6b7a7f; --bg:#f6f8f9; --card:#fff; }
+  body{margin:0;font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial;background:var(--bg);color:#222}
+  .topbar{background:var(--teal);color:#fff;padding:14px 28px;box-shadow:0 2px 6px rgba(0,0,0,0.08)}
+  .brand{font-weight:700;font-size:20px}
+  .container{max-width:1200px;margin:18px auto;background:var(--card);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,0.06);padding:28px}
+  .title{text-align:center;margin-bottom:6px}
+  .title h2{font-size:34px;margin:0;color:#222}
+  .subtitle{text-align:center;color:var(--muted);margin-bottom:18px}
+  .row{display:flex;gap:20px;margin-bottom:12px;flex-wrap:wrap;}
+  .col{flex:1;min-width:260px;}
+  label{display:block;margin-bottom:6px;font-weight:600;color:#333;}
+  input[type="text"],input[type="date"],select,textarea,input[type="file"]{width:100%;padding:10px 12px;border:1px solid #e0e6e8;border-radius:6px;background:#fff;box-sizing:border-box;}
+  textarea{min-height:120px;resize:vertical;}
+  #preview{margin:8px 6px;display:flex;gap:8px;flex-wrap:wrap;}
+  #preview img{width:160px;height:100px;object-fit:cover;border-radius:6px;border:1px solid #ddd;cursor:pointer}
+  .controls{display:flex;gap:12px;justify-content:center;margin-top:18px;flex-wrap:wrap;}
+  button{padding:10px 16px;border-radius:8px;border:none;background:var(--teal);color:#fff;cursor:pointer;font-weight:600;}
+  button.alt{background:#6c757d;}
+  button.small-btn{padding:6px 10px;border-radius:6px;font-weight:600;background:#0d6efd;color:#fff;border:none;cursor:pointer;}
+  .small-btn.danger{ background:#dc3545; }
+  .small-btn.danger:hover{ filter:brightness(.95); }
+
+  .small{font-size:13px;color:var(--muted);margin-top:6px;}
+  #output{margin-top:18px;}
+  .lap{
+    padding:14px;
+    background:#fbfcfd;
+    border:1px solid #eef2f3;
+    border-radius:8px;
+    margin-bottom:12px;
+    position:relative;
+  }
+  hr.sep{border:none;border-top:1px solid #eee;margin:18px 0;}
+  .coord-row{display:flex;gap:8px;align-items:center;}
+  .coord-row input[type="text"]{flex:1;}
+  .coord-row button{width:160px;}
+  .modal{position:fixed;inset:0;display:none;background:rgba(0,0,0,0.55);z-index:9999;align-items:center;justify-content:center;}
+  .modal.open{display:flex;}
+  .modal-box{width:94%;max-width:980px;background:#fff;border-radius:8px;padding:12px;}
+  #map{width:100%;height:480px;border-radius:6px;}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .inline-row{display:flex;gap:8px;align-items:center;}
+  .table-wrap{overflow:auto;margin-top:16px;border:1px solid #eef2f3;border-radius:8px;background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  thead{background:#f3f6f7}
+  th,td{padding:10px;border-bottom:1px solid #eef2f3;text-align:left;vertical-align:top}
+  tbody tr:hover{background:#fafcfd}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#e9f7fa;color:#0d6b7a;font-size:12px}
+  #galleryModal .modal-box{max-width:820px;padding:0;}
+  .gallery-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #eee}
+  .gallery-body{padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .gallery-img{max-width:100%;max-height:68vh;border-radius:8px;border:1px solid #ddd}
+  .lap .vert-list { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+  .lap .field { display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap; }
+  .lap .field .label { min-width:110px; font-weight:700; color:#333; }
+  .lap .field .value { color:#444; white-space:pre-wrap; }
+  .thumb-group{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+  .thumb-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .thumb{width:160px;height:100px;object-fit:cover;border-radius:6px;border:1px solid #ddd;cursor:pointer}
+  .thumb-actions{display:flex;gap:8px}
+  .tbl-thumb { width:72px; height:54px; object-fit:cover; border-radius:6px; border:1px solid #ddd; display:block; cursor:pointer; }
+  .hidden{display:none;}
+
+  .lap-head{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .lap-title{
+    font-weight:800;
+    color:#222;
+    line-height:1.25;
+    word-break:break-word;
+    flex: 1 1 240px;
+    min-width: 180px;
+  }
+
+  .lap-actions{
+    position:static;
+    top:auto; right:auto;
+    display:flex;
+    gap:8px;
+    align-items:center;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    flex: 0 0 auto;
+  }
+
+  .icon-btn{
+    border:none; border-radius:8px;
+    padding:7px 10px;
+    cursor:pointer;
+    font-size:13px; font-weight:700;
+    display:inline-flex; align-items:center; gap:8px;
+    line-height:1;
+    box-shadow:0 4px 14px rgba(0,0,0,.08);
+    position:relative;
+    white-space:nowrap;
+  }
+  .icon-btn svg{width:16px;height:16px;display:block;fill:currentColor}
+  .icon-btn:hover{filter:brightness(.97)}
+  .icon-btn:active{transform:translateY(1px)}
+  .icon-btn:focus{outline:3px solid rgba(13,110,253,.22);outline-offset:2px}
+
+  .download-btn{background:#198754;color:#fff;}
+  .download-btn:focus{outline:3px solid rgba(25,135,84,.22);}
+
+  .edit-btn{background:#0d6efd;color:#fff;}
+  .hapus-btn{background:#dc3545;color:#fff;}
+  .hapus-btn:focus{outline:3px solid rgba(220,53,69,.25);}
+
+  .dl-menu{
+    position:absolute;
+    top:38px;
+    right:0;
+    background:#fff;
+    border:1px solid #e6ecee;
+    border-radius:10px;
+    box-shadow:0 10px 28px rgba(0,0,0,.12);
+    padding:6px;
+    min-width:170px;
+    z-index:50;
+  }
+  .dl-menu button{
+    width:100%;
+    background:#fff;
+    color:#222;
+    border:0;
+    padding:10px 10px;
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    cursor:pointer;
+    font-weight:700;
+  }
+  .dl-menu button:hover{background:#f3f6f7}
+  .dl-menu .hint{font-size:12px;color:#6b7a7f;font-weight:600;margin-left:8px}
+
+  #cancelEditBtn{display:none}
+
+  .g-actions{display:flex;gap:10px;align-items:center;}
+  .g-icon{
+    width:40px;height:36px;
+    display:inline-flex;align-items:center;justify-content:center;
+    border-radius:10px;border:1px solid #e6ecee;background:#fff;
+    cursor:pointer;
+    box-shadow:0 6px 18px rgba(0,0,0,.08);
+    padding:0;
+  }
+  .g-icon:hover{filter:brightness(.98)}
+  .g-icon:active{transform:translateY(1px)}
+  .g-icon svg{width:18px;height:18px;fill:currentColor;display:block}
+  .g-icon.danger{color:#dc3545;border-color:#f1c2c7;background:#fff}
+  .g-icon.success{color:#198754;border-color:#bfe5cf;background:#fff}
+  .g-icon.muted{color:#6c757d;border-color:#dbe3e6;background:#fff}
+  .g-icon[disabled]{opacity:.5;cursor:not-allowed}
+
+  @media (max-width: 520px){
+    .container{ padding:16px; }
+    .title h2{ font-size:26px; }
+    .lap-actions{
+      width:100%;
+      justify-content:flex-start;
+    }
+    .icon-btn span{
+      display:none;
+    }
+    .icon-btn{
+      padding:8px 10px;
+      border-radius:10px;
+    }
+    .dl-menu{
+      right:auto;
+      left:0;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">Sistem Informasi Pelaporan Partisipatif.</div>
+</div>
+
+<div class="container">
+  <div class="title">
+    <h2>Buat Laporan</h2>
+    <div class="subtitle">Silahkan Buat Laporan Apa Yang Terjadi di Wilayah Anda</div>
+  </div>
+
+  <form id="laporanForm" onsubmit="return false;">
+    <div class="row">
+      <div class="col">
+        <label>Wilayah Laporan</label>
+        <select id="wilayah">
+          <option value="">-- Pilih --</option>
+          <option>Desa Kendawangan kanan</option>
+          <option>Desa Kendawangan Kiri</option>
+          <option>Desa Mekar Utama</option>
+          <option>Desa Dusun Kecil</option>
+          <option>Desa Pelapis</option>
+          <option>Wilayah Lainnya</option>
+        </select>
+      </div>
+
+      <div class="col">
+        <label>Kategori Laporan</label>
+        <select id="kategori">
+          <option value="">-- Pilih --</option>
+          <option>Konservasi</option>
+          <option>pariwisata</option>
+          <option>Usaha Masyarakat</option>
+          <option>Lainnya</option>
+        </select>
+      </div>
+
+      <div class="col hidden" id="jenisWrap">
+        <label>Jenis Laporan</label>
+        <select id="temuan">
+          <option value="">-- Pilih --</option>
+          <option>Temuan Dugong</option>
+          <option>Temuan Penyu</option>
+          <option>Lainnya</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label>Nama Pelapor</label>
+        <input type="text" id="nama" placeholder="Masukkan Nama Pelapor">
+      </div>
+      <div class="col">
+        <label>Nomor Handphone (opsional)</label>
+        <input type="text" id="nohp" placeholder="Masukkan Nomor Handphone / Telepon (boleh kosong)">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label>Judul Laporan</label>
+        <input type="text" id="judul" placeholder="Masukkan Judul Laporan">
+      </div>
+      <div class="col">
+        <label>Tanggal Laporan</label>
+        <input type="date" id="tanggal">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <label id="uploadLabel">Upload Foto</label>
+        <div class="row" style="gap:12px">
+          <div class="col">
+            <input type="file" class="fileInput" data-idx="0" accept="image/*">
+            <div class="small">Foto 1 (opsional)</div>
+          </div>
+          <div class="col">
+            <input type="file" class="fileInput" data-idx="1" accept="image/*">
+            <div class="small">Foto 2 (opsional)</div>
+          </div>
+          <div class="col">
+            <input type="file" class="fileInput" data-idx="2" accept="image/*">
+            <div class="small">Foto 3 (opsional)</div>
+          </div>
+        </div>
+        <div class="small" id="editHint" style="display:none;margin-top:8px">
+          Mode Edit: jika tidak memilih foto baru, foto lama tetap.
+        </div>
+        <div class="small" id="bigFileHint" style="margin-top:6px">
+          Catatan: file besar (5–50MB) bisa lebih lambat saat export PDF/Excel, tetapi tetap bisa masuk.
+        </div>
+      </div>
+    </div>
+
+    <div id="preview"></div>
+
+    <div class="row">
+      <div class="col">
+        <label>Detail Lokasi Laporan (opsional)</label>
+        <textarea id="lokasi" placeholder="Detail Lokasi Laporan (boleh kosong)"></textarea>
+      </div>
+
+      <div class="col">
+        <label>Deskripsi Laporan (opsional)</label>
+        <textarea id="deskripsi" placeholder="Deskripsi singkat tentang kejadian (boleh kosong)"></textarea>
+      </div>
+
+      <div class="col">
+        <label>Lokasi Laporan (Koordinat - opsional)</label>
+        <div class="coord-row">
+          <input type="text" id="coord" placeholder="-1.970125,110.085892 (boleh kosong)">
+          <button type="button" id="openMapBtn">Ambil Lokasi dari Peta</button>
+        </div>
+
+        <div class="small">Boleh dikosongkan. Jika diisi, format <code>lat,lng</code> atau pilih di peta.</div>
+        <div class="small" style="margin-top:8px;display:flex;align-items:center;gap:8px">
+          <input type="checkbox" id="fakeGpsToggle" checked>
+          <label for="fakeGpsToggle" style="margin:0">Gunakan GPS</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="saveBtn" type="button">Simpan</button>
+      <button id="cancelEditBtn" type="button" class="alt">Batal Edit</button>
+    </div>
+  </form>
+
+  <hr class="sep">
+
+  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+    <button id="showTopBtn" class="alt" type="button">Tampilkan Data</button>
+    <button id="pdfBtn" class="alt" type="button">Download PDF</button>
+    <button id="excelBtn" class="alt" type="button">Download Excel</button>
+  </div>
+
+  <div id="output" style="display:none"></div>
+  <div id="tableWrap" class="table-wrap"></div>
+</div>
+
+<div id="modal" class="modal" aria-hidden="true">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong>Pilih Lokasi (klik pada peta)</strong>
+      <div class="inline-row">
+        <button id="useGeoBtn" type="button">GPS</button>
+        <button id="closeModalBtn" type="button" style="background:#6c757d;">Tutup</button>
+      </div>
+    </div>
+    <div id="map"></div>
+  </div>
+</div>
+
+<div id="galleryModal" class="modal" aria-hidden="true">
+  <div class="modal-box">
+    <div class="gallery-head">
+      <strong>Galeri Gambar</strong>
+      <div class="g-actions">
+        <button id="deleteThisBtn" type="button" class="g-icon danger" style="display:none" title="Hapus gambar" aria-label="Hapus gambar">
+          <svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zm1 6h2v10h-2V9zm4 0h2v10h-2V9zM7 9h2v10H7V9z"/></svg>
+        </button>
+        <button id="downloadThisBtn" type="button" class="g-icon success" title="Download gambar" aria-label="Download gambar">
+          <svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2zM12 2v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/></svg>
+        </button>
+        <button id="closeGalleryBtn" type="button" class="g-icon muted" title="Tutup" aria-label="Tutup galeri">
+          <svg viewBox="0 0 24 24"><path d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.29 19.71 2.88 18.29 9.17 12 2.88 5.71 4.29 4.29l6.3 6.3 6.29-6.3z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="gallery-body">
+      <img id="galleryImg" class="gallery-img" alt="preview">
+      <div class="small" id="galleryInfo"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+const MAX_FILE_MB = 50;
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
+document.getElementById('uploadLabel').textContent =
+  `Upload Foto (opsional, max ${MAX_FILE_MB} MB) — pilih hingga 3 file`;
+
+function pad2(n){return String(n).padStart(2,'0');}
+function sanitizeFilename(s){ return String(s||'').trim().toLowerCase().replace(/\s+/g,'_').replace(/[^a-z0-9_\-]/g,'').slice(0,80)||'laporan'; }
+function escapeHtml(str){
+  return String(str||'').replace(/[&<>"']/g, s => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
+  }[s]));
+}
+
+function isValidLatLng(text){
+  const t = String(text||'').trim();
+  const m = t.match(/^(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)$/);
+  if(!m) return false;
+  const lat = Number(m[1]), lng = Number(m[3]);
+  return Number.isFinite(lat) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+}
+
+function normalizeCoord(text){
+  const t = String(text||'').trim();
+  if(!t) return '';
+  if(!isValidLatLng(t)) return null;
+  const [a,b] = t.split(',').map(s=>Number(s.trim()));
+  const lat = a.toFixed(9);
+  const lng = b.toFixed(9);
+  return `${lat},${lng}`;
+}
+
+function displayCoord(text){
+  const norm = normalizeCoord(text);
+  if(norm === null) return String(text||'-');
+  if(!norm) return '-';
+  const [lat,lng] = norm.split(',');
+  return `${lat}, ${lng}`;
+}
+
+function toMapsLink(coord){
+  if(!coord) return null;
+  const norm = normalizeCoord(coord);
+  if(norm === null || !norm) return null;
+  return `https://www.google.com/maps?q=${encodeURIComponent(norm)}`;
+}
+
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename || 'file';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000);
+}
+
+async function normalizeToBoxJpegDataUrl(blob, boxW=1000, boxH=1000, mode="contain", quality=0.85){
+  const bmp = await createImageBitmap(blob);
+  const sw = bmp.width, sh = bmp.height;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = boxW;
+  canvas.height = boxH;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0,0,boxW,boxH);
+
+  const srcRatio = sw / sh;
+  const dstRatio = boxW / boxH;
+
+  let dx=0, dy=0, dWidth=boxW, dHeight=boxH;
+
+  if(srcRatio > dstRatio){
+    dWidth = boxW;
+    dHeight = Math.round(boxW / srcRatio);
+    dx = 0;
+    dy = Math.round((boxH - dHeight)/2);
+  }else{
+    dHeight = boxH;
+    dWidth = Math.round(boxH * srcRatio);
+    dy = 0;
+    dx = Math.round((boxW - dWidth)/2);
+  }
+
+  ctx.drawImage(bmp, 0, 0, sw, sh, dx, dy, dWidth, dHeight);
+  const dataUrl = canvas.toDataURL("image/jpeg", quality);
+  bmp.close?.();
+  return dataUrl;
+}
+
+const ICON_TRASH = `
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <path d="M9 3h6l1 2h4v2H4V5h4l1-2zm1 6h2v10h-2V9zm4 0h2v10h-2V9zM7 9h2v10H7V9z"/>
+</svg>`;
+const ICON_EDIT = `
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"/>
+</svg>`;
+const ICON_DOWNLOAD = `
+<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <path d="M5 20h14v-2H5v2zM12 2v10.17l3.59-3.58L17 10l-5 5-5-5 1.41-1.41L11 12.17V2h1z"/>
+</svg>`;
+
+const DB_NAME = "sipp_laporan_db";
+const DB_VER  = 1;
+const STORE_REPORTS = "reports";
+const STORE_IMAGES  = "images";
+
+function openDB(){
+  return new Promise((resolve, reject)=>{
+    if(!window.indexedDB) return reject(new Error("IndexedDB tidak tersedia di browser ini."));
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = ()=>{
+      const db = req.result;
+      if(!db.objectStoreNames.contains(STORE_REPORTS)){
+        db.createObjectStore(STORE_REPORTS, { keyPath: "id" });
+      }
+      if(!db.objectStoreNames.contains(STORE_IMAGES)){
+        const st = db.createObjectStore(STORE_IMAGES, { keyPath: "key" });
+        st.createIndex("by_report", "reportId", { unique:false });
+      }
+    };
+    req.onsuccess = ()=> resolve(req.result);
+    req.onerror   = ()=> reject(req.error || new Error("Gagal membuka DB"));
+  });
+}
+
+async function withTx(mode, fn){
+  const db = await openDB();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction([STORE_REPORTS, STORE_IMAGES], mode);
+    const reports = tx.objectStore(STORE_REPORTS);
+    const images  = tx.objectStore(STORE_IMAGES);
+    Promise.resolve(fn({tx, reports, images}))
+      .then((res)=>{
+        tx.oncomplete = ()=> { db.close(); resolve(res); };
+        tx.onerror = ()=> { const err = tx.error || new Error("Transaksi gagal"); db.close(); reject(err); };
+        tx.onabort = ()=> { const err = tx.error || new Error("Transaksi dibatalkan"); db.close(); reject(err); };
+      })
+      .catch((err)=>{
+        try{ tx.abort(); }catch(_){}
+        db.close();
+        reject(err);
+      });
+  });
+}
+
+function makeId(){
+  return "r_" + Date.now() + "_" + Math.random().toString(16).slice(2);
+}
+
+async function addReport(report, files){
+  const id = makeId();
+  const now = new Date().toISOString();
+  const item = { ...report, id, createdAt: now, updatedAt: now };
+
+  return withTx("readwrite", async ({reports, images})=>{
+    reports.put(item);
+
+    for(let i=0;i<files.length;i++){
+      const f = files[i];
+      if(!f) continue;
+      if(f.size > MAX_FILE_BYTES) throw new Error(`File ${f.name} > ${MAX_FILE_MB}MB`);
+
+      const key = `${id}|${i}`;
+      images.put({
+        key,
+        reportId: id,
+        idx: i,
+        blob: f,
+        mime: f.type || "image/jpeg",
+        name: f.name || `foto_${i+1}.jpg`,
+        size: f.size || 0
+      });
+    }
+    return id;
+  });
+}
+
+async function getAllReports(){
+  const db = await openDB();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction([STORE_REPORTS], "readonly");
+    const st = tx.objectStore(STORE_REPORTS);
+    const req = st.getAll();
+    req.onsuccess = ()=>{
+      const list = req.result || [];
+      list.sort((a,b)=> (b.updatedAt||b.createdAt||"").localeCompare(a.updatedAt||a.createdAt||""));
+      db.close();
+      resolve(list);
+    };
+    req.onerror = ()=> { const err=req.error||new Error("Gagal baca data"); db.close(); reject(err); };
+  });
+}
+
+async function getReportById(reportId){
+  const db = await openDB();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction([STORE_REPORTS], "readonly");
+    const st = tx.objectStore(STORE_REPORTS);
+    const req = st.get(reportId);
+    req.onsuccess = ()=> { const r=req.result||null; db.close(); resolve(r); };
+    req.onerror = ()=> { const err=req.error||new Error("Gagal baca laporan"); db.close(); reject(err); };
+  });
+}
+
+async function getImagesForReport(reportId){
+  const db = await openDB();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction([STORE_IMAGES], "readonly");
+    const st = tx.objectStore(STORE_IMAGES);
+    const idx = st.index("by_report");
+    const req = idx.getAll(reportId);
+    req.onsuccess = ()=>{
+      const rows = (req.result||[]).sort((a,b)=> (a.idx||0)-(b.idx||0));
+      db.close();
+      resolve(rows);
+    };
+    req.onerror = ()=> { const err=req.error||new Error("Gagal baca gambar"); db.close(); reject(err); };
+  });
+}
+
+async function deleteReport(reportId){
+  return withTx("readwrite", async ({reports, images})=>{
+    reports.delete(reportId);
+
+    const byReport = images.index("by_report");
+    const req = byReport.openCursor(IDBKeyRange.only(reportId));
+    await new Promise((resolve, reject)=>{
+      req.onsuccess = (e)=>{
+        const cursor = e.target.result;
+        if(cursor){
+          cursor.delete();
+          cursor.continue();
+        } else resolve();
+      };
+      req.onerror = ()=> reject(req.error || new Error("Gagal hapus gambar"));
+    });
+  });
+}
+
+async function deleteImageByKey(key){
+  return withTx("readwrite", async ({images})=>{
+    images.delete(key);
+  });
+}
+
+async function updateReport(reportId, patch, files){
+  const now = new Date().toISOString();
+  const hasNewFiles = files.some(f => !!f);
+
+  return withTx("readwrite", async ({reports, images})=>{
+    const old = await new Promise((resolve, reject)=>{
+      const req = reports.get(reportId);
+      req.onsuccess = ()=> resolve(req.result || null);
+      req.onerror = ()=> reject(req.error || new Error("Gagal ambil data lama"));
+    });
+    if(!old) throw new Error("Data laporan tidak ditemukan");
+
+    const updated = { ...old, ...patch, id: reportId, updatedAt: now };
+    reports.put(updated);
+
+    if(hasNewFiles){
+      const byReport = images.index("by_report");
+      const curReq = byReport.openCursor(IDBKeyRange.only(reportId));
+      await new Promise((resolve, reject)=>{
+        curReq.onsuccess = (e)=>{
+          const cursor = e.target.result;
+          if(cursor){
+            cursor.delete();
+            cursor.continue();
+          } else resolve();
+        };
+        curReq.onerror = ()=> reject(curReq.error || new Error("Gagal hapus gambar lama"));
+      });
+
+      for(let i=0;i<files.length;i++){
+        const f = files[i];
+        if(!f) continue;
+        if(f.size > MAX_FILE_BYTES) throw new Error(`File ${f.name} > ${MAX_FILE_MB}MB`);
+
+        const key = `${reportId}|${i}`;
+        images.put({
+          key,
+          reportId,
+          idx: i,
+          blob: f,
+          mime: f.type || "image/jpeg",
+          name: f.name || `foto_${i+1}.jpg`,
+          size: f.size || 0
+        });
+      }
+    }
+
+    return reportId;
+  });
+}
+
+const preview=document.getElementById("preview");
+const saveBtn=document.getElementById("saveBtn");
+const cancelEditBtn=document.getElementById("cancelEditBtn");
+const editHint=document.getElementById("editHint");
+
+const showTopBtn=document.getElementById("showTopBtn");
+const pdfBtn=document.getElementById("pdfBtn");
+const excelBtn=document.getElementById("excelBtn");
+
+const topWrap=document.getElementById("output");
+const tableWrap=document.getElementById("tableWrap");
+
+const coordField=document.getElementById("coord");
+const modal=document.getElementById("modal");
+const openMapBtn=document.getElementById("openMapBtn");
+const closeModalBtn=document.getElementById("closeModalBtn");
+const useGeoBtn=document.getElementById("useGeoBtn");
+const fakeGpsToggle=document.getElementById("fakeGpsToggle");
+
+const galleryModal=document.getElementById('galleryModal');
+const galleryImg=document.getElementById('galleryImg');
+const closeGalleryBtn=document.getElementById('closeGalleryBtn');
+const downloadThisBtn=document.getElementById('downloadThisBtn');
+const deleteThisBtn=document.getElementById('deleteThisBtn');
+const galleryInfo=document.getElementById('galleryInfo');
+
+const kategoriSelect=document.getElementById('kategori');
+const jenisWrap=document.getElementById('jenisWrap');
+const temuanSelect=document.getElementById('temuan');
+const fileInputs = Array.from(document.querySelectorAll('.fileInput'));
+
+let map=null, marker=null;
+let editingId = null;
+let isTopShown = false;
+
+function updateJenisVisibility(){
+  const val = (kategoriSelect.value || '').toLowerCase();
+  const isKonservasi = val === 'konservasi';
+  jenisWrap.classList.toggle('hidden', !isKonservasi);
+  if(!isKonservasi){ temuanSelect.value = ''; }
+}
+kategoriSelect.addEventListener('change', updateJenisVisibility);
+updateJenisVisibility();
+
+let previewUrls = [null,null,null];
+function clearPreviewUrls(){
+  previewUrls.forEach(u=>{ if(u) URL.revokeObjectURL(u); });
+  previewUrls = [null,null,null];
+}
+function renderPreview(){
+  preview.innerHTML='';
+  previewUrls.forEach((u)=>{
+    if(!u) return;
+    const img = document.createElement('img');
+    img.src = u;
+    img.title = 'Klik untuk lihat besar';
+    img.addEventListener('click', ()=>{
+      const list = previewUrls.filter(Boolean);
+      openGalleryFromUrls(list, list.indexOf(u), sanitizeFilename(document.getElementById('judul').value||'laporan'));
+    });
+    preview.appendChild(img);
+  });
+}
+
+fileInputs.forEach((fi)=>{
+  fi.addEventListener('change', ()=>{
+    const idx = Number(fi.dataset.idx);
+    const f = fi.files && fi.files[0];
+    if(!f){
+      if(previewUrls[idx]) URL.revokeObjectURL(previewUrls[idx]);
+      previewUrls[idx]=null;
+      renderPreview();
+      return;
+    }
+
+    if(f.size > MAX_FILE_BYTES){
+      alert(`File ${f.name} > ${MAX_FILE_MB}MB`);
+      fi.value='';
+      return;
+    }
+
+    if(previewUrls[idx]) URL.revokeObjectURL(previewUrls[idx]);
+    previewUrls[idx] = URL.createObjectURL(f);
+    renderPreview();
+  });
+});
+
+function setEditMode(on){
+  if(on){
+    cancelEditBtn.style.display = '';
+    editHint.style.display = '';
+    saveBtn.textContent = 'Update';
+  }else{
+    cancelEditBtn.style.display = 'none';
+    editHint.style.display = 'none';
+    saveBtn.textContent = 'Simpan';
+    editingId = null;
+  }
+}
+
+function resetFormFull(){
+  document.getElementById("laporanForm").reset();
+  fileInputs.forEach(fi=> fi.value='');
+  clearPreviewUrls();
+  renderPreview();
+  updateJenisVisibility();
+  setEditMode(false);
+}
+
+cancelEditBtn.addEventListener('click', ()=>{
+  if(!confirm("Batalkan mode edit?")) return;
+  resetFormFull();
+});
+
+let galleryState = {
+  list:[],
+  index:0,
+  filenameBase:'gambar',
+  isBlob:false,
+  blobs:[],
+  mode:'urls',
+  reportId:null,
+  metas:[]
+};
+
+function openGalleryFromUrls(urls, startIndex=0, filenameBase='gambar'){
+  galleryState = {
+    list: urls.slice(),
+    index:startIndex,
+    filenameBase,
+    isBlob:false,
+    blobs:[],
+    mode:'urls',
+    reportId:null,
+    metas:[]
+  };
+  updateGallery();
+  galleryModal.classList.add('open');
+}
+
+async function openGalleryFromImageRows(imgRows, startIndex=0, filenameBase='gambar', reportId=null){
+  const blobs = imgRows.map(r=>r.blob);
+  const urls  = blobs.map(b=> URL.createObjectURL(b));
+
+  galleryState = {
+    list: urls,
+    index: startIndex,
+    filenameBase,
+    isBlob: true,
+    blobs,
+    mode: 'db',
+    reportId,
+    metas: imgRows.map(r=>({ key:r.key, idx:r.idx, blob:r.blob, name:r.name }))
+  };
+
+  updateGallery();
+  galleryModal.classList.add('open');
+}
+
+function closeGallery(){
+  if(galleryState.isBlob){
+    galleryState.list.forEach(u=> { try{ URL.revokeObjectURL(u); }catch(_){} });
+  }
+  deleteThisBtn.style.display = 'none';
+  galleryModal.classList.remove('open');
+}
+
+function updateGallery(){
+  if(!galleryState.list.length){ closeGallery(); return; }
+  const src = galleryState.list[galleryState.index];
+  galleryImg.src = src;
+  galleryInfo.textContent = `Gambar ${galleryState.index+1} dari ${galleryState.list.length}`;
+  deleteThisBtn.style.display = (galleryState.mode === 'db') ? '' : 'none';
+}
+
+closeGalleryBtn.onclick = closeGallery;
+
+downloadThisBtn.onclick = async ()=>{
+  if(!galleryState.list.length) return;
+  const idx = galleryState.index;
+  const filename = `${galleryState.filenameBase}_img${pad2(idx+1)}.jpg`;
+  if(galleryState.isBlob){
+    downloadBlob(galleryState.blobs[idx], filename);
+  } else {
+    const res = await fetch(galleryState.list[idx]);
+    const blob = await res.blob();
+    downloadBlob(blob, filename);
+  }
+};
+
+deleteThisBtn.onclick = async ()=>{
+  if(galleryState.mode !== 'db') return;
+
+  const meta = galleryState.metas[galleryState.index];
+  if(!meta) return;
+
+  const ok = confirm(`Hapus gambar ini dari laporan?\n(${galleryState.index+1}/${galleryState.list.length})`);
+  if(!ok) return;
+
+  try{
+    await deleteImageByKey(meta.key);
+
+    const oldUrl = galleryState.list[galleryState.index];
+    if(oldUrl) URL.revokeObjectURL(oldUrl);
+
+    galleryState.list.splice(galleryState.index, 1);
+    galleryState.blobs.splice(galleryState.index, 1);
+    galleryState.metas.splice(galleryState.index, 1);
+
+    if(galleryState.index >= galleryState.list.length){
+      galleryState.index = Math.max(0, galleryState.list.length - 1);
+    }
+
+    if(!galleryState.list.length){
+      closeGallery();
+    }else{
+      updateGallery();
+    }
+
+    await refreshBottomTable();
+    if(isTopShown) await showTopCards();
+
+  }catch(err){
+    console.error(err);
+    alert("Gagal menghapus gambar: " + (err.message || err));
+  }
+};
+
+async function loadReportToForm(reportId){
+  const r = await getReportById(reportId);
+  if(!r) return alert("Data tidak ditemukan");
+
+  document.getElementById("wilayah").value = r.wilayah || "";
+  document.getElementById("kategori").value = r.kategori || "";
+  updateJenisVisibility();
+  document.getElementById("temuan").value = r.temuan || "";
+  document.getElementById("nama").value = r.nama || "";
+  document.getElementById("nohp").value = r.nohp || "";
+  document.getElementById("judul").value = r.judul || "";
+  document.getElementById("tanggal").value = r.tanggal || "";
+  document.getElementById("lokasi").value = r.lokasi || "";
+  document.getElementById("deskripsi").value = r.deskripsi || "";
+  coordField.value = (r.coord || "").toString();
+
+  fileInputs.forEach(fi=> fi.value='');
+
+  clearPreviewUrls();
+  const imgs = await getImagesForReport(reportId);
+  imgs.slice(0,3).forEach((imgRow)=>{
+    const idx = Number(imgRow.idx || 0);
+    if(idx >=0 && idx <=2){
+      previewUrls[idx] = URL.createObjectURL(imgRow.blob);
+    }
+  });
+  renderPreview();
+
+  editingId = reportId;
+  setEditMode(true);
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+saveBtn.addEventListener("click", async ()=>{
+  if(saveBtn.dataset.loading === "1") return;
+  saveBtn.dataset.loading = "1";
+  saveBtn.disabled = true;
+
+  try{
+    saveBtn.textContent = editingId ? "Mengupdate..." : "Menyimpan...";
+
+    if(!window.indexedDB){
+      alert("❌ Browser ini tidak mendukung IndexedDB. Coba buka di Chrome/Browser biasa.");
+      return;
+    }
+
+    const judul = document.getElementById("judul").value.trim();
+    const wilayah = document.getElementById("wilayah").value.trim();
+    const kategori = document.getElementById("kategori").value.trim();
+    const tanggal = document.getElementById("tanggal").value;
+
+    const coordRaw = coordField.value.trim();
+
+    if(!judul) { alert("Isi Judul Laporan terlebih dahulu"); return; }
+    if(!wilayah) { alert("Pilih Wilayah Laporan"); return; }
+    if(!kategori) { alert("Pilih Kategori Laporan"); return; }
+    if(!tanggal) { alert("Isi Tanggal Laporan"); return; }
+
+    let coordNorm = "";
+    if(coordRaw){
+      const norm = normalizeCoord(coordRaw);
+      if(norm === null){
+        alert("Koordinat tidak valid. Isi format: lat,lng (contoh: -1.970125,110.085892) atau kosongkan.");
+        return;
+      }
+      coordNorm = norm;
+    }
+
+    const payload = {
+      wilayah,
+      kategori,
+      temuan: document.getElementById("temuan").value,
+      nama: document.getElementById("nama").value.trim(),
+      nohp: document.getElementById("nohp").value.trim(),
+      judul,
+      tanggal,
+      lokasi: document.getElementById("lokasi").value.trim(),
+      deskripsi: document.getElementById("deskripsi").value.trim(),
+      coord: coordNorm
+    };
+
+    const files = fileInputs.map(fi => (fi.files && fi.files[0]) ? fi.files[0] : null);
+
+    if(editingId){
+      await updateReport(editingId, payload, files);
+      alert("✅ Laporan berhasil diupdate");
+      resetFormFull();
+    }else{
+      await addReport(payload, files);
+      alert("✅ Laporan tersimpan offline (IndexedDB)");
+      resetFormFull();
+    }
+
+    await refreshBottomTable();
+    if(isTopShown) await showTopCards();
+
+  }catch(err){
+    console.error(err);
+    alert("❌ Gagal: " + (err?.name || "Error") + " - " + (err?.message || err));
+  }finally{
+    saveBtn.dataset.loading = "0";
+    saveBtn.disabled = false;
+    saveBtn.textContent = editingId ? "Update" : "Simpan";
+  }
+});
+
+function closeAllDownloadMenus(){
+  document.querySelectorAll('.dl-menu').forEach(m=>m.remove());
+}
+document.addEventListener('click', (e)=>{
+  const isMenu = e.target.closest('.dl-menu');
+  const isBtn  = e.target.closest('.download-btn');
+  if(!isMenu && !isBtn) closeAllDownloadMenus();
+});
+
+async function hideTopCards(){
+  topWrap.innerHTML = "";
+  topWrap.style.display = "none";
+  isTopShown = false;
+  showTopBtn.textContent = "Tampilkan Data";
+}
+
+async function showTopCards(){
+  topWrap.style.display = "";
+  topWrap.innerHTML = "";
+  const data = await getAllReports();
+
+  if(!data.length){
+    topWrap.innerHTML = "<p>Belum ada laporan tersimpan.</p>";
+    isTopShown = true;
+    showTopBtn.textContent = "Sembunyikan Data";
+    return;
+  }
+
+  for(let i=0;i<data.length;i++){
+    const d = data[i];
+    const box = document.createElement("div");
+    box.className = "lap";
+    const safeTitle = sanitizeFilename(d.judul || `laporan_${i+1}`);
+
+    const head = document.createElement("div");
+    head.className = "lap-head";
+
+    const heading = document.createElement("div");
+    heading.className = "lap-title";
+    heading.innerHTML = `${i+1}. ${escapeHtml(d.judul || '-')}`;
+
+    const actions = document.createElement("div");
+    actions.className = "lap-actions";
+
+    const dlBtn = document.createElement("button");
+    dlBtn.className = "icon-btn download-btn";
+    dlBtn.type = "button";
+    dlBtn.setAttribute("aria-label", "Download laporan ini");
+    dlBtn.innerHTML = `${ICON_DOWNLOAD}<span>Download</span>`;
+    dlBtn.addEventListener("click", (e)=>{
+      e.stopPropagation();
+      const existing = dlBtn.querySelector('.dl-menu');
+      closeAllDownloadMenus();
+      if(existing) return;
+
+      const menu = document.createElement('div');
+      menu.className = 'dl-menu';
+      menu.innerHTML = `
+        <button type="button" data-type="pdf">PDF <span class="hint">1 file</span></button>
+        <button type="button" data-type="excel">Excel <span class="hint">1 file</span></button>
+      `;
+      menu.addEventListener('click', async (ev)=>{
+        ev.stopPropagation();
+        const btn = ev.target.closest('button[data-type]');
+        if(!btn) return;
+        const type = btn.getAttribute('data-type');
+        closeAllDownloadMenus();
+        try{
+          if(type === 'pdf') await exportOneReportPDF(d);
+          if(type === 'excel') await exportOneReportExcel(d);
+        }catch(err){
+          console.error(err);
+          alert("Gagal download: " + (err.message || err));
+        }
+      });
+      dlBtn.appendChild(menu);
+    });
+
+    const editBtn = document.createElement("button");
+    editBtn.className = "icon-btn edit-btn";
+    editBtn.type = "button";
+    editBtn.setAttribute("aria-label", "Edit laporan");
+    editBtn.innerHTML = `${ICON_EDIT}<span>Edit</span>`;
+    editBtn.addEventListener("click", async ()=>{
+      try{
+        if(editingId && editingId !== d.id){
+          const ok = confirm("Kamu sedang mode edit laporan lain. Pindah edit ke laporan ini?");
+          if(!ok) return;
+        }
+        await loadReportToForm(d.id);
+      }catch(e){
+        alert("Gagal masuk mode edit: " + (e.message || e));
+      }
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "icon-btn hapus-btn";
+    delBtn.type = "button";
+    delBtn.setAttribute("aria-label", "Hapus laporan");
+    delBtn.innerHTML = `${ICON_TRASH}<span>Hapus</span>`;
+    delBtn.addEventListener("click", async ()=>{
+      if(!confirm("Hapus laporan ini?")) return;
+      try{
+        if(editingId === d.id) resetFormFull();
+        await deleteReport(d.id);
+
+        await refreshBottomTable();
+        if(isTopShown) await showTopCards();
+      }catch(err){
+        alert("Gagal hapus: " + (err.message || err));
+      }
+    });
+
+    actions.appendChild(dlBtn);
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+
+    head.appendChild(heading);
+    head.appendChild(actions);
+    box.appendChild(head);
+
+    const vert = document.createElement('div'); vert.className='vert-list';
+    const fields = [
+      ['Wilayah', d.wilayah || '-'],
+      ['Kategori', d.kategori || '-'],
+      ['Temuan', d.temuan || '-'],
+      ['Pelapor', d.nama || '-'],
+      ['No HP', d.nohp || '-'],
+      ['Tanggal', d.tanggal || '-'],
+      ['Koordinat', displayCoord(d.coord || "")],
+      ['Detail Lokasi', d.lokasi || '-'],
+      ['Deskripsi', d.deskripsi || '-']
+    ];
+    fields.forEach(f=>{
+      const row = document.createElement('div'); row.className='field';
+      const lab = document.createElement('div'); lab.className='label'; lab.textContent = f[0];
+      const val = document.createElement('div'); val.className='value'; val.textContent = f[1];
+      row.appendChild(lab); row.appendChild(val); vert.appendChild(row);
+    });
+    box.appendChild(vert);
+
+    const imgRows = await getImagesForReport(d.id);
+    if(imgRows.length){
+      const wrap = document.createElement('div');
+      wrap.className = 'thumb-group';
+
+      imgRows.forEach((imgRow, idxImg)=>{
+        const url = URL.createObjectURL(imgRow.blob);
+
+        const col = document.createElement('div');
+        col.className = 'thumb-wrap';
+
+        const img = document.createElement('img');
+        img.className = 'thumb';
+        img.src = url;
+        img.alt = `${safeTitle}_img${idxImg+1}`;
+        img.addEventListener('click', async ()=>{
+          URL.revokeObjectURL(url);
+          await openGalleryFromImageRows(imgRows, idxImg, safeTitle, d.id);
+        });
+        col.appendChild(img);
+
+        const actions2 = document.createElement('div');
+        actions2.className = 'thumb-actions';
+
+        const lihatBtn = document.createElement('button');
+        lihatBtn.type='button'; lihatBtn.className='small-btn'; lihatBtn.textContent='Lihat';
+        lihatBtn.addEventListener('click', async ()=>{
+          URL.revokeObjectURL(url);
+          await openGalleryFromImageRows(imgRows, idxImg, safeTitle, d.id);
+        });
+
+        const dlBtn2 = document.createElement('button');
+        dlBtn2.type='button'; dlBtn2.className='small-btn'; dlBtn2.textContent='Download';
+        dlBtn2.addEventListener('click', ()=>{
+          downloadBlob(imgRow.blob, `${safeTitle}_img${pad2(idxImg+1)}.jpg`);
+        });
+
+        actions2.appendChild(lihatBtn);
+        actions2.appendChild(dlBtn2);
+        col.appendChild(actions2);
+
+        wrap.appendChild(col);
+      });
+
+      box.appendChild(wrap);
+    }
+
+    topWrap.appendChild(box);
+  }
+
+  isTopShown = true;
+  showTopBtn.textContent = "Sembunyikan Data";
+}
+
+showTopBtn.addEventListener("click", async ()=>{
+  if(!isTopShown) await showTopCards();
+  else await hideTopCards();
+});
+
+async function refreshBottomTable(){
+  const data = await getAllReports();
+  renderBottomTable(data);
+}
+
+function renderBottomTable(data){
+  tableWrap.innerHTML = '';
+  if(!data || !data.length){
+    tableWrap.innerHTML = '<div style="padding:12px">Belum ada data.</div>';
+    return;
+  }
+
+  const table = document.createElement('table');
+  const thead = document.createElement('thead');
+
+  thead.innerHTML = `<tr>
+    <th>No</th>
+    <th>Judul</th>
+    <th>Wilayah</th>
+    <th>Kategori</th>
+    <th>Temuan</th>
+    <th>Nama</th>
+    <th>No HP</th>
+    <th>Tanggal</th>
+    <th>Koordinat</th>
+    <th>Detail Lokasi</th>
+    <th>Foto</th>
+    <th>Deskripsi</th>
+  </tr>`;
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+
+  data.forEach((r, idx)=>{
+    const tr=document.createElement('tr');
+
+    const tdNo=document.createElement('td'); tdNo.textContent=idx+1; tr.appendChild(tdNo);
+    const tdJudul=document.createElement('td'); tdJudul.innerHTML=escapeHtml(r.judul||'-'); tr.appendChild(tdJudul);
+    const tdWil=document.createElement('td'); tdWil.innerHTML=`<span class="pill">${escapeHtml(r.wilayah||'-')}</span>`; tr.appendChild(tdWil);
+    const tdKat=document.createElement('td'); tdKat.innerHTML=escapeHtml(r.kategori||'-'); tr.appendChild(tdKat);
+    const tdTem=document.createElement('td'); tdTem.innerHTML=escapeHtml(r.temuan||'-'); tr.appendChild(tdTem);
+    const tdNama=document.createElement('td'); tdNama.innerHTML=escapeHtml(r.nama||'-'); tr.appendChild(tdNama);
+    const tdNohp=document.createElement('td'); tdNohp.innerHTML=escapeHtml(r.nohp||'-'); tr.appendChild(tdNohp);
+    const tdTgl=document.createElement('td'); tdTgl.innerHTML=escapeHtml(r.tanggal||'-'); tr.appendChild(tdTgl);
+
+    const tdCoord=document.createElement('td'); tdCoord.textContent = displayCoord(r.coord||""); tr.appendChild(tdCoord);
+
+    const tdLok=document.createElement('td');
+    tdLok.textContent = r.lokasi || '-';
+    tr.appendChild(tdLok);
+
+    const tdFoto=document.createElement('td');
+    tdFoto.textContent = '...';
+    tr.appendChild(tdFoto);
+
+    const tdDesc = document.createElement('td');
+    tdDesc.textContent = r.deskripsi || '-';
+    tr.appendChild(tdDesc);
+
+    tbody.appendChild(tr);
+
+    (async ()=>{
+      const imgs = await getImagesForReport(r.id);
+      if(!imgs.length){ tdFoto.textContent='-'; return; }
+
+      tdFoto.textContent='';
+      const group = document.createElement('div');
+      group.style.display='flex';
+      group.style.gap='8px';
+      group.style.flexWrap='wrap';
+
+      imgs.slice(0,3).forEach((imgRow, j)=>{
+        const url = URL.createObjectURL(imgRow.blob);
+        const img = document.createElement('img');
+        img.src = url;
+        img.className = 'tbl-thumb';
+        img.title = 'Klik untuk lihat';
+        img.addEventListener('click', async ()=>{
+          URL.revokeObjectURL(url);
+          await openGalleryFromImageRows(imgs, j, sanitizeFilename(r.judul||`laporan_${idx+1}`), r.id);
+        });
+        group.appendChild(img);
+      });
+
+      tdFoto.appendChild(group);
+    })().catch(()=>{ tdFoto.textContent='-'; });
+  });
+
+  table.appendChild(tbody);
+  tableWrap.appendChild(table);
+}
+
+const EXCEL_TEAL = "168AA0";
+const EXCEL_BORDER = { style:'thin', color:{ argb:'FFD7E0E3' } };
+
+function styleHeaderRow(row){
+  row.height = 22;
+  row.eachCell((cell)=>{
+    cell.font = { bold:true, color:{ argb:'FFFFFFFF' } };
+    cell.alignment = { vertical:'middle', horizontal:'center', wrapText:true };
+    cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF' + EXCEL_TEAL } };
+    cell.border = { top:EXCEL_BORDER, left:EXCEL_BORDER, bottom:EXCEL_BORDER, right:EXCEL_BORDER };
+  });
+}
+function styleDataRow(row){
+  row.eachCell((cell)=>{
+    cell.alignment = cell.alignment || { vertical:'top', horizontal:'left', wrapText:true };
+    cell.border = { top:EXCEL_BORDER, left:EXCEL_BORDER, bottom:EXCEL_BORDER, right:EXCEL_BORDER };
+  });
+}
+function applyWorksheetBase(sheet){
+  sheet.views = [{ state:'frozen', ySplit: 1 }];
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to:   { row: 1, column: sheet.columnCount }
+  };
+  sheet.properties.defaultRowHeight = 18;
+  sheet.eachRow((row)=>{
+    row.eachCell((cell)=>{
+      if(!cell.font) cell.font = { name:"Calibri", size:11 };
+    });
+  });
+}
+
+async function exportOneReportExcel(r){
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "SIPP";
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet("Laporan", { properties:{ tabColor:{ argb:'FF' + EXCEL_TEAL } } });
+
+  sheet.columns = [
+    { header: "No", key: "no", width: 6 },
+    { header: "Judul", key: "judul", width: 34 },
+    { header: "Wilayah", key: "wilayah", width: 22 },
+    { header: "Kategori", key: "kategori", width: 18 },
+    { header: "Temuan", key: "temuan", width: 20 },
+    { header: "Nama", key: "nama", width: 18 },
+    { header: "No HP", key: "nohp", width: 16 },
+    { header: "Tanggal", key: "tanggal", width: 14 },
+    { header: "Koordinat", key: "coord", width: 32 },
+    { header: "Detail Lokasi", key: "lokasi", width: 34 },
+    { header: "Foto1", key: "foto1", width: 13 },
+    { header: "Foto2", key: "foto2", width: 13 },
+    { header: "Foto3", key: "foto3", width: 13 },
+    { header: "Deskripsi", key: "deskripsi", width: 46 }
+  ];
+
+  styleHeaderRow(sheet.getRow(1));
+  applyWorksheetBase(sheet);
+
+  sheet.getColumn("I").alignment = { vertical:'middle', horizontal:'left', wrapText:false, shrinkToFit:true };
+
+  const maps = toMapsLink(r.coord || "");
+  const coordText = displayCoord(r.coord || "");
+  const coordCellVal = maps ? { text: coordText, hyperlink: maps } : coordText;
+
+  const row = sheet.addRow({
+    no: 1,
+    judul: r.judul || "-",
+    wilayah: r.wilayah || "-",
+    kategori: r.kategori || "-",
+    temuan: r.temuan || "-",
+    nama: r.nama || "-",
+    nohp: r.nohp || "-",
+    tanggal: r.tanggal || "-",
+    coord: coordCellVal,
+    lokasi: r.lokasi || "-",
+    foto1: "",
+    foto2: "",
+    foto3: "",
+    deskripsi: r.deskripsi || "-"
+  });
+
+  styleDataRow(row);
+  row.getCell("B").alignment = { vertical:'top', horizontal:'left', wrapText:true };
+  row.getCell("J").alignment = { vertical:'top', horizontal:'left', wrapText:true };
+  row.getCell("N").alignment = { vertical:'top', horizontal:'left', wrapText:true };
+  row.getCell("I").alignment = { vertical:'middle', horizontal:'left', wrapText:false, shrinkToFit:true };
+
+  if(maps){
+    const c = row.getCell("I");
+    c.font = { color:{ argb:'FF0D6EFD' }, underline:true };
+  }
+
+  const rowIdx0 = row.number - 1;
+  const imgRows = await getImagesForReport(r.id);
+
+  const imgSize = 92;
+  const heightPoints = imgSize * 0.78;
+  sheet.getRow(row.number).height = Math.max(sheet.getRow(row.number).height || 18, heightPoints);
+
+  for(let j=0;j<Math.min(3, imgRows.length);j++){
+    const imgRow = imgRows[j];
+    try{
+      const dataUrl = await normalizeToBoxJpegDataUrl(imgRow.blob, 1000, 1000, "contain", 0.85);
+      const matched = dataUrl.match(/^data:image\/jpeg;base64,(.*)$/i);
+      if(!matched) continue;
+
+      const base64 = matched[1];
+      const imageId = workbook.addImage({ base64, extension: "jpg" });
+
+      const colIndex = 10 + j;
+      sheet.addImage(imageId, {
+        tl: { col: colIndex, row: rowIdx0 },
+        ext: { width: imgSize, height: imgSize }
+      });
+
+      row.getCell(11 + j).alignment = { vertical:'middle', horizontal:'center', wrapText:true };
+    }catch(e){
+      console.warn("Gagal sisipkan gambar Excel:", e);
+    }
+  }
+
+  const info = workbook.addWorksheet("Info");
+  info.columns = [
+    { header:"Field", key:"f", width:18 },
+    { header:"Nilai", key:"v", width:60 }
+  ];
+  styleHeaderRow(info.getRow(1));
+  applyWorksheetBase(info);
+
+  const exportedAt = new Date();
+  const infoRows = [
+    ["Judul", r.judul || "-"],
+    ["Wilayah", r.wilayah || "-"],
+    ["Kategori", r.kategori || "-"],
+    ["Temuan", r.temuan || "-"],
+    ["Nama Pelapor", r.nama || "-"],
+    ["No HP", r.nohp || "-"],
+    ["Tanggal", r.tanggal || "-"],
+    ["Koordinat", displayCoord(r.coord || "")],
+    ["Detail Lokasi", r.lokasi || "-"],
+    ["Diekspor", `${exportedAt.getFullYear()}-${pad2(exportedAt.getMonth()+1)}-${pad2(exportedAt.getDate())} ${pad2(exportedAt.getHours())}:${pad2(exportedAt.getMinutes())}`]
+  ];
+  infoRows.forEach((x)=>{
+    const rr = info.addRow({ f:x[0], v:x[1] });
+    styleDataRow(rr);
+    rr.getCell(1).font = { bold:true };
+    rr.getCell(2).alignment = { vertical:'top', horizontal:'left', wrapText:true };
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  downloadBlob(blob, sanitizeFilename(r.judul || 'laporan') + ".xlsx");
+}
+
+async function exportOneReportPDF(r){
+  const { jsPDF } = window.jspdf;
+  const mm = { l: 15, r: 15, t: 18, b: 15 };
+  const brand = "Sistem Informasi Pelaporan Partisipatif";
+  const teal = [22, 138, 160];
+  const doc = new jsPDF({ unit:"mm", format:"a4" });
+
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const line = (y) => doc.line(mm.l, y, pageW - mm.r, y);
+
+  function addHeader(){
+    doc.setFillColor(...teal);
+    doc.rect(0,0,pageW,18,"F");
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(11);
+    doc.setFont("helvetica","bold");
+    doc.text(brand, mm.l, 12);
+    doc.setTextColor(30,30,30);
+  }
+  function addFooter(){
+    const pages = doc.getNumberOfPages();
+    const today = new Date();
+    for(let p=1;p<=pages;p++){
+      doc.setPage(p);
+      doc.setFontSize(9);
+      doc.setTextColor(120);
+      const footerLeft = `Diekspor: ${today.getFullYear()}-${pad2(today.getMonth()+1)}-${pad2(today.getDate())}`;
+      const footerRight = `Hal. ${p} / ${pages}`;
+      doc.text(footerLeft, mm.l, pageH-7);
+      doc.text(footerRight, pageW-mm.r, pageH-7, {align:"right"});
+    }
+    doc.setTextColor(30);
+  }
+  function split(text, widthMm){
+    return doc.splitTextToSize(String(text||"-"), widthMm);
+  }
+  async function loadImgFromBlob(blob){
+    try{
+      const dataUrl = await normalizeToBoxJpegDataUrl(blob, 1000, 1000, "contain", 0.85);
+      return { dataUrl };
+    }catch(e){
+      return null;
+    }
+  }
+
+  function drawImagesGrid(images, startY, cols=3){
+    const gap = 4;
+    const availW = pageW - mm.l - mm.r;
+    const boxW = (availW - gap*(cols-1)) / cols;
+    const boxH = boxW;
+
+    let y = startY;
+    let col = 0;
+
+    for(let i=0;i<images.length;i++){
+      const obj = images[i];
+      if(!obj) continue;
+
+      const x = mm.l + col*(boxW + gap);
+
+      if(y + boxH > pageH - mm.b - 22){
+        doc.addPage(); addHeader();
+        y = mm.t + 10;
+        col = 0;
+      }
+
+      doc.addImage(obj.dataUrl, "JPEG", x, y, boxW, boxH);
+      doc.setFontSize(9);
+      doc.setTextColor(100);
+      doc.text(`Gambar ${i+1}`, x, y + boxH + 4);
+      doc.setTextColor(30);
+
+      col++;
+      if(col >= cols){
+        col = 0;
+        y += boxH + 12;
+      }
+    }
+
+    if(col !== 0){
+      y += boxH + 12;
+    }
+    return y;
+  }
+
+  addHeader();
+  let y = mm.t + 10;
+
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(16);
+  doc.setTextColor(34);
+  doc.text(r.judul || "Laporan", mm.l, y);
+  y += 6;
+
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(10);
+  doc.setTextColor(90);
+  doc.text(`Laporan (single file)`, mm.l, y);
+  y += 6;
+
+  doc.setTextColor(30);
+  line(y); y += 6;
+
+  const metaRows = [
+    ["Wilayah", r.wilayah || "-"],
+    ["Kategori", r.kategori || "-"],
+    ["Temuan", r.temuan || "-"],
+    ["Nama Pelapor", r.nama || "-"],
+    ["No HP", r.nohp || "-"],
+    ["Tanggal", r.tanggal || "-"],
+    ["Koordinat", displayCoord(r.coord || "")],
+    ["Detail Lokasi", r.lokasi || "-"]
+  ];
+
+  doc.autoTable({
+    startY: y,
+    head: [["Field", "Nilai"]],
+    body: metaRows,
+    styles: { fontSize: 10, cellPadding: 3 },
+    headStyles: { fillColor: teal, textColor: 255, halign: "left" },
+    columnStyles: {
+      0: { cellWidth: 45, fontStyle: "bold" },
+      1: { cellWidth: pageW - mm.l - mm.r - 45 },
+    },
+    margin: { left: mm.l, right: mm.r },
+    theme: "striped",
+  });
+
+  y = doc.lastAutoTable.finalY + 6;
+
+  doc.setFont("helvetica","bold");
+  doc.setFontSize(12);
+  doc.text("Deskripsi", mm.l, y);
+  y += 5;
+  doc.setFont("helvetica","normal");
+  doc.setFontSize(10);
+
+  const descLines = split(r.deskripsi || "-", pageW - mm.l - mm.r);
+
+  const lineH = 4.6;
+  const maxLines = Math.max(3, Math.floor((pageH - mm.b - 22 - y) / lineH));
+  const clipped = descLines.length > maxLines;
+  const useLines = clipped ? descLines.slice(0, maxLines) : descLines;
+
+  doc.text(useLines, mm.l, y);
+  y += useLines.length * lineH + 4;
+
+  if(clipped){
+    doc.setFontSize(9);
+    doc.setTextColor(120);
+    doc.text("(Deskripsi dipotong agar PDF tetap 2 halaman)", mm.l, y);
+    doc.setTextColor(30);
+  }
+
+  const imgRows = await getImagesForReport(r.id);
+  const blobs = imgRows.slice(0,3).map(x=>x.blob);
+
+  if(blobs.length){
+    doc.addPage();
+    addHeader();
+    y = mm.t + 10;
+
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(12);
+    doc.setTextColor(30);
+    doc.text("Galeri", mm.l, y);
+    y += 6;
+
+    const loaded = await Promise.all(blobs.map(b=> loadImgFromBlob(b)));
+    const valid = loaded.filter(Boolean);
+    drawImagesGrid(valid, y, 3);
+  }
+
+  addFooter();
+  doc.save(sanitizeFilename(r.judul || 'laporan') + ".pdf");
+}
+
+pdfBtn.addEventListener("click", async ()=>{
+  const { jsPDF } = window.jspdf;
+  const data = await getAllReports();
+  if(!data.length) return alert("Belum ada data");
+
+  const mm = { l: 15, r: 15, t: 18, b: 15 };
+  const brand = "Sistem Informasi Pelaporan Partisipatif";
+  const teal = [22, 138, 160];
+  const doc = new jsPDF({ unit:"mm", format:"a4" });
+
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const line = (y) => doc.line(mm.l, y, pageW - mm.r, y);
+
+  function addHeader(){
+    doc.setFillColor(...teal);
+    doc.rect(0,0,pageW,18,"F");
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(11);
+    doc.setFont("helvetica","bold");
+    doc.text(brand, mm.l, 12);
+    doc.setTextColor(30,30,30);
+  }
+  function addFooter(){
+    const pages = doc.getNumberOfPages();
+    const today = new Date();
+    for(let p=1;p<=pages;p++){
+      doc.setPage(p);
+      doc.setFontSize(9);
+      doc.setTextColor(120);
+      const footerLeft = `Diekspor: ${today.getFullYear()}-${pad2(today.getMonth()+1)}-${pad2(today.getDate())}`;
+      const footerRight = `Hal. ${p} / ${pages}`;
+      doc.text(footerLeft, mm.l, pageH-7);
+      doc.text(footerRight, pageW-mm.r, pageH-7, {align:"right"});
+    }
+    doc.setTextColor(30);
+  }
+  function split(text, widthMm){
+    return doc.splitTextToSize(String(text||"-"), widthMm);
+  }
+  async function loadImgFromBlob(blob){
+    try{
+      const dataUrl = await normalizeToBoxJpegDataUrl(blob, 1000, 1000, "contain", 0.85);
+      return { dataUrl };
+    }catch(e){
+      return null;
+    }
+  }
+  function drawImagesGrid(images, startY, cols=3){
+    const gap = 4;
+    const availW = pageW - mm.l - mm.r;
+    const boxW = (availW - gap*(cols-1)) / cols;
+    const boxH = boxW;
+
+    let y = startY;
+    let col = 0;
+
+    for(let i=0;i<images.length;i++){
+      const obj = images[i];
+      if(!obj) continue;
+
+      const x = mm.l + col*(boxW + gap);
+
+      if(y + boxH > pageH - mm.b - 22){
+        doc.addPage(); addHeader();
+        y = mm.t + 10;
+        col = 0;
+      }
+
+      doc.addImage(obj.dataUrl, "JPEG", x, y, boxW, boxH);
+      doc.setFontSize(9);
+      doc.setTextColor(100);
+      doc.text(`Gambar ${i+1}`, x, y + boxH + 4);
+      doc.setTextColor(30);
+
+      col++;
+      if(col >= cols){
+        col = 0;
+        y += boxH + 12;
+      }
+    }
+
+    if(col !== 0){
+      y += boxH + 12;
+    }
+    return y;
+  }
+
+  let first = true;
+
+  for(let i=0;i<data.length;i++){
+    const r = data[i];
+
+    if(!first) doc.addPage();
+    first = false;
+
+    addHeader();
+    let y = mm.t + 10;
+
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(16);
+    doc.setTextColor(34);
+    doc.text(r.judul || "Laporan", mm.l, y);
+    y += 6;
+
+    doc.setFont("helvetica","normal");
+    doc.setFontSize(10);
+    doc.setTextColor(90);
+    doc.text(`Laporan #${i+1}`, mm.l, y);
+    y += 6;
+
+    doc.setTextColor(30);
+    line(y); y += 6;
+
+    const metaRows = [
+      ["Wilayah", r.wilayah || "-"],
+      ["Kategori", r.kategori || "-"],
+      ["Temuan", r.temuan || "-"],
+      ["Nama Pelapor", r.nama || "-"],
+      ["No HP", r.nohp || "-"],
+      ["Tanggal", r.tanggal || "-"],
+      ["Koordinat", displayCoord(r.coord || "")],
+      ["Detail Lokasi", r.lokasi || "-"]
+    ];
+
+    doc.autoTable({
+      startY: y,
+      head: [["Field", "Nilai"]],
+      body: metaRows,
+      styles: { fontSize: 10, cellPadding: 3 },
+      headStyles: { fillColor: teal, textColor: 255, halign: "left" },
+      columnStyles: {
+        0: { cellWidth: 45, fontStyle: "bold" },
+        1: { cellWidth: pageW - mm.l - mm.r - 45 },
+      },
+      margin: { left: mm.l, right: mm.r },
+      theme: "striped",
+    });
+
+    y = doc.lastAutoTable.finalY + 6;
+
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(12);
+    doc.setTextColor(30);
+    doc.text("Deskripsi", mm.l, y);
+    y += 5;
+
+    doc.setFont("helvetica","normal");
+    doc.setFontSize(10);
+
+    const descLines = split(r.deskripsi || "-", pageW - mm.l - mm.r);
+    const lineH = 4.6;
+    const maxLines = Math.max(3, Math.floor((pageH - mm.b - 22 - y) / lineH));
+    const clipped = descLines.length > maxLines;
+    const useLines = clipped ? descLines.slice(0, maxLines) : descLines;
+
+    doc.text(useLines, mm.l, y);
+    y += useLines.length * lineH + 4;
+
+    if(clipped){
+      doc.setFontSize(9);
+      doc.setTextColor(120);
+      doc.text("(Deskripsi dipotong agar PDF tetap 2 halaman per laporan)", mm.l, y);
+      doc.setTextColor(30);
+    }
+
+    const imgRows = await getImagesForReport(r.id);
+    const blobs = imgRows.slice(0,3).map(x=>x.blob);
+
+    if(blobs.length){
+      doc.addPage();
+      addHeader();
+      y = mm.t + 10;
+
+      doc.setFont("helvetica","bold");
+      doc.setFontSize(12);
+      doc.setTextColor(30);
+      doc.text("Galeri", mm.l, y);
+      y += 6;
+
+      const loaded = await Promise.all(blobs.map(b=> loadImgFromBlob(b)));
+      const valid = loaded.filter(Boolean);
+      drawImagesGrid(valid, y, 3);
+    }
+  }
+
+  addFooter();
+  doc.save("laporan_indexeddb.pdf");
+});
+
+excelBtn.addEventListener("click", async ()=>{
+  const data = await getAllReports();
+  if(!data.length) return alert("Belum ada data");
+
+  try{
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "SIPP";
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet("Laporan", { properties:{ tabColor:{ argb:'FF' + EXCEL_TEAL } } });
+
+    sheet.columns = [
+      { header: "No", key: "no", width: 6 },
+      { header: "Judul", key: "judul", width: 34 },
+      { header: "Wilayah", key: "wilayah", width: 22 },
+      { header: "Kategori", key: "kategori", width: 18 },
+      { header: "Temuan", key: "temuan", width: 20 },
+      { header: "Nama", key: "nama", width: 18 },
+      { header: "No HP", key: "nohp", width: 16 },
+      { header: "Tanggal", key: "tanggal", width: 14 },
+      { header: "Koordinat", key: "coord", width: 32 },
+      { header: "Detail Lokasi", key: "lokasi", width: 34 },
+      { header: "Foto1", key: "foto1", width: 13 },
+      { header: "Foto2", key: "foto2", width: 13 },
+      { header: "Foto3", key: "foto3", width: 13 },
+      { header: "Deskripsi", key: "deskripsi", width: 46 }
+    ];
+
+    styleHeaderRow(sheet.getRow(1));
+    applyWorksheetBase(sheet);
+
+    sheet.getColumn("I").alignment = { vertical:'middle', horizontal:'left', wrapText:false, shrinkToFit:true };
+
+    const imgSize = 92;
+    const heightPoints = imgSize * 0.78;
+
+    for(let i=0;i<data.length;i++){
+      const r = data[i];
+
+      const maps = toMapsLink(r.coord || "");
+      const coordText = displayCoord(r.coord || "");
+      const coordCellVal = maps ? { text: coordText, hyperlink: maps } : coordText;
+
+      const row = sheet.addRow({
+        no: i+1,
+        judul: r.judul || "-",
+        wilayah: r.wilayah || "-",
+        kategori: r.kategori || "-",
+        temuan: r.temuan || "-",
+        nama: r.nama || "-",
+        nohp: r.nohp || "-",
+        tanggal: r.tanggal || "-",
+        coord: coordCellVal,
+        lokasi: r.lokasi || "-",
+        foto1: "",
+        foto2: "",
+        foto3: "",
+        deskripsi: r.deskripsi || "-"
+      });
+
+      styleDataRow(row);
+
+      row.getCell("B").alignment = { vertical:'top', horizontal:'left', wrapText:true };
+      row.getCell("J").alignment = { vertical:'top', horizontal:'left', wrapText:true };
+      row.getCell("N").alignment = { vertical:'top', horizontal:'left', wrapText:true };
+      row.getCell("I").alignment = { vertical:'middle', horizontal:'left', wrapText:false, shrinkToFit:true };
+
+      if(maps){
+        const c = row.getCell("I");
+        c.font = { color:{ argb:'FF0D6EFD' }, underline:true };
+      }
+
+      sheet.getRow(row.number).height = Math.max(sheet.getRow(row.number).height || 18, heightPoints);
+
+      const rowIdx0 = row.number - 1;
+      const imgRows = await getImagesForReport(r.id);
+
+      for(let j=0;j<Math.min(3,imgRows.length);j++){
+        const imgRow = imgRows[j];
+        try{
+          const dataUrl = await normalizeToBoxJpegDataUrl(imgRow.blob, 1000, 1000, "contain", 0.85);
+          const matched = dataUrl.match(/^data:image\/jpeg;base64,(.*)$/i);
+          if(!matched) continue;
+
+          const base64 = matched[1];
+          const imageId = workbook.addImage({ base64, extension: "jpg" });
+
+          const colIndex = 10 + j;
+          sheet.addImage(imageId, {
+            tl: { col: colIndex, row: rowIdx0 },
+            ext: { width: imgSize, height: imgSize }
+          });
+
+          row.getCell(11 + j).alignment = { vertical:'middle', horizontal:'center', wrapText:true };
+        }catch(e){
+          console.warn("Gagal sisipkan gambar Excel:", e);
+        }
+      }
+    }
+
+    const info = workbook.addWorksheet("Info");
+    info.columns = [
+      { header:"Keterangan", key:"k", width:26 },
+      { header:"Nilai", key:"v", width:64 }
+    ];
+    styleHeaderRow(info.getRow(1));
+    applyWorksheetBase(info);
+
+    const now = new Date();
+    const exportedAt = `${now.getFullYear()}-${pad2(now.getMonth()+1)}-${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+
+    [
+      ["Aplikasi", "Sistem Informasi Pelaporan Partisipatif (SIPP)"],
+      ["Jumlah Laporan", String(data.length)],
+      ["Diekspor", exportedAt]
+    ].forEach(x=>{
+      const rr = info.addRow({ k:x[0], v:x[1] });
+      styleDataRow(rr);
+      rr.getCell(1).font = { bold:true };
+      rr.getCell(2).alignment = { vertical:'top', horizontal:'left', wrapText:true };
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    downloadBlob(blob, "laporan_with_images.xlsx");
+  }catch(err){
+    console.error(err);
+    alert("Gagal membuat Excel: " + (err.message || err));
+  }
+});
+
+openMapBtn.addEventListener("click", ()=>{
+  modal.classList.add("open");
+  setTimeout(()=>{ initMap(); if(map) map.invalidateSize(); },200);
+});
+closeModalBtn.addEventListener("click", ()=> modal.classList.remove("open"));
+
+function initMap(){
+  if(map) return;
+  map = L.map("map").setView([-2.5,118],5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution:"©OpenStreetMap" }).addTo(map);
+  map.on("click", e=>{
+    const lat = e.latlng.lat.toFixed(9), lng = e.latlng.lng.toFixed(9);
+    coordField.value = `${lat},${lng}`;
+    if(marker) marker.remove();
+    marker = L.marker([lat,lng]).addTo(map);
+  });
+}
+
+function fakeCoord(){
+  const baseLat=-1.970125, baseLng=110.085892;
+  const jitter=()=> (Math.random()-0.5)*0.09;
+  const lat=(baseLat+jitter()).toFixed(9);
+  const lng=(baseLng+jitter()).toFixed(9);
+  return {lat,lng};
+}
+useGeoBtn.addEventListener("click", ()=>{
+  if(fakeGpsToggle.checked){
+    const {lat,lng} = fakeCoord();
+    coordField.value = `${lat},${lng}`;
+    if(!map) initMap();
+    map.setView([lat,lng],14);
+    if(marker) marker.remove();
+    marker = L.marker([lat,lng]).addTo(map);
+    return;
+  }
+  if(!navigator.geolocation) return alert("Browser tidak mendukung geolocation");
+  navigator.geolocation.getCurrentPosition(p=>{
+    const lat=p.coords.latitude.toFixed(9), lng=p.coords.longitude.toFixed(9);
+    coordField.value = `${lat},${lng}`;
+    if(!map) initMap();
+    map.setView([lat,lng],14);
+    if(marker) marker.remove();
+    marker = L.marker([lat,lng]).addTo(map);
+  }, ()=>{
+    alert("Tidak bisa mengambil lokasi. Menggunakan GPS palsu.");
+    const {lat,lng} = fakeCoord();
+    coordField.value = `${lat},${lng}`;
+  });
+});
+
+(async ()=>{
+  try{
+    await openDB();
+    await refreshBottomTable();
+    await hideTopCards();
+  }catch(err){
+    console.error(err);
+    alert("⚠️ Penyimpanan offline tidak siap: " + (err.message || err) + "\n\nSaran: buka lewat Chrome/Browser biasa (bukan dari WhatsApp).");
+  }
+})();
+</script>
+</body>
+</html>
